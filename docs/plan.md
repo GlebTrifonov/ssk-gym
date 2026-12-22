@@ -29,7 +29,7 @@
 ## Основа
 
 - [x] 1. Каркас: git, `.gitignore`, uv, FastAPI, `GET /health`, первый тест
-- [ ] 2. Качество кода: ruff, pre-commit, GitHub Actions
+- [x] 2. Качество кода: ruff, pre-commit, GitHub Actions
 - [ ] 3. Docker и PostgreSQL (образ с pgvector), настройки из `.env`
 
 ## Сайт и бронь
