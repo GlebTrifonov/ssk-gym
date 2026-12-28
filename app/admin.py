@@ -6,7 +6,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.auth import (
     SESSION_COOKIE,
     SESSION_LIFETIME,
-    AdminUser,
     check_password,
     end_session,
     start_session,
@@ -17,11 +16,6 @@ from app.pages import templates
 router = APIRouter(
     prefix="/admin", include_in_schema=False, default_response_class=HTMLResponse
 )
-
-
-@router.get("")
-def admin_home(request: Request, user: AdminUser):
-    return templates.TemplateResponse(request, "admin/home.html", {"user": user})
 
 
 @router.get("/login")
