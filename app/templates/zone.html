@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% set name = zone["name_" ~ lang] %}
+{% block title %}{{ name }}{% endblock %}
+{% block description %}{{ name }}: {{ t.zone_description }}{% endblock %}
+
+{% macro period(item, start, end) %}{{ item[start].strftime("%H:%M") }}–{{ item[end].strftime("%H:%M") }}{% endmacro %}
+
+{% block content %}
+<div class="zone zone-title zone-{{ zone.slug }}"><h1>{{ name }}</h1></div>
+
+<div class="content">
+{% if not zone.is_active %}
+<p class="lead">{{ t.soon_text }}</p>
+{% else %}
+<section>
+  <h2>{{ t.hours }}</h2>
+  {% if zone.opening_hours %}
+  <table>
+    {% for weekday in t.weekdays %}
+    {% set periods = zone.opening_hours | selectattr("weekday", "equalto", loop.index0) | list %}
+    <tr>
+      <th scope="row">{{ weekday }}</th>
+      <td>{% for item in periods %}{{ period(item, "opens_at", "closes_at") }}{% if not loop.last %}, {% endif %}{% else %}{{ t.closed }}{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>{{ t.no_data }}</p>
+  {% endif %}
+</section>
+
+{% if zone.group_classes %}
+<section>
+  <h2>{{ t.classes }}</h2>
+  <table>
+    {% for item in zone.group_classes %}
+    <tr>
+      <th scope="row">{{ t.weekdays[item.weekday] }}</th>
+      <td>{{ period(item, "starts_at", "ends_at") }}</td>
+      <td>{{ t.places }}: {{ item.capacity }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<section>
+  <h2>{{ t.prices }}</h2>
+  {% if zone.services %}
+  <table>
+    {% for service in zone.services %}
+    <tr>
+      <th scope="row">{{ service["name_" ~ lang] }}</th>
+      <td>{{ service.duration_minutes }} {{ t.minutes }}</td>
+      <td>{{ service.price }} BYN</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>{{ t.no_data }}</p>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t.home_title }}{% endblock %}
+{% block description %}{{ t.home_description }}{% endblock %}
+
+{% block content %}
+<div class="home">
+  <h1>{{ t.home_title }}</h1>
+  <nav class="lanes" aria-label="{{ t.zones }}">
+    {% for zone, today in cards %}
+    <a class="zone zone-{{ zone.slug }}" href="{{ url_for('zone_page', lang=lang, slug=zone.slug) }}">
+      <strong>{{ zone["name_" ~ lang] }}</strong>
+      <span>{{ today }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{
+  "home_title": "Wrestling, sauna and plunge pool in one building",
+  "home_description": "A wrestling gym, sauna, plunge pool and cafe in one building: opening hours, class schedule and prices.",
+  "zone_description": "opening hours, schedule and prices.",
+  "zones": "Zones",
+  "language": "Language",
+  "soon": "Coming soon",
+  "soon_text": "This zone is not open yet.",
+  "hours": "Opening hours",
+  "classes": "Class schedule",
+  "prices": "Prices",
+  "no_data": "Coming later.",
+  "closed": "Closed",
+  "minutes": "min",
+  "places": "Places",
+  "open_until": "Open now until",
+  "today": "Today",
+  "closed_today": "Closed today",
+  "not_found": "Page not found",
+  "not_found_text": "Check the address or go to the home page.",
+  "to_home": "Go to the home page",
+  "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+}
