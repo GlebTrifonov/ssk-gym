@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 from datetime import time
 from decimal import Decimal
 
@@ -7,15 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
 from app.models import GroupClass, OpeningHours, Service, Zone
-
-
-@pytest.fixture
-def db() -> Iterator[Session]:
-    # Tests never commit, so closing the session discards everything they add.
-    with SessionLocal() as session:
-        yield session
 
 
 @pytest.fixture
