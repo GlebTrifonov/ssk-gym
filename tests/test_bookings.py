@@ -1,11 +1,17 @@
+import time as clock
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
+from app import bookings
+from app.database import get_db
+from app.main import app
 from app.models import Booking, GroupClass, OpeningHours, Service, Zone
 from app.schemas import LOCAL_TZ
 
@@ -28,6 +34,15 @@ def add_service(db: Session, slug: str, price: str) -> Service:
     return service
 
 
+def add_group_class(db: Session, service: Service) -> GroupClass:
+    group_class = GroupClass(
+        weekday=DAY.weekday(), starts_at=time(18), ends_at=time(19, 30), capacity=2
+    )
+    service.zone.group_classes.append(group_class)
+    db.commit()
+    return group_class
+
+
 @pytest.fixture
 def sauna(db: Session) -> Service:
     return add_service(db, "sauna", "60.00")
@@ -40,12 +55,7 @@ def wrestling(db: Session) -> Service:
 
 @pytest.fixture
 def group_class(db: Session, wrestling: Service) -> GroupClass:
-    group_class = GroupClass(
-        weekday=DAY.weekday(), starts_at=time(18), ends_at=time(19, 30), capacity=2
-    )
-    wrestling.zone.group_classes.append(group_class)
-    db.commit()
-    return group_class
+    return add_group_class(db, wrestling)
 
 
 def sauna_data(service: Service, **changes) -> dict:
@@ -198,6 +208,7 @@ def test_cancel_deadline(
     starts_at = datetime.now(LOCAL_TZ) + timedelta(minutes=minutes_left)
     booking = Booking(
         service=sauna,
+        zone_id=sauna.zone_id,
         starts_at=starts_at,
         ends_at=starts_at + timedelta(hours=1),
         price=sauna.price,
@@ -209,3 +220,58 @@ def test_cancel_deadline(
     response = client.post(f"/bookings/{booking.token}/cancel")
 
     assert response.status_code == status_code
+
+
+@pytest.fixture
+def real_db(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
+    """A session with real commits: parallel requests must see the test data.
+
+    Every request gets its own session, as in production. A pause between the
+    check and the insert makes the race happen every time, not by luck.
+    """
+    for name in ("check_free_places", "check_zone_is_free"):
+        check = getattr(bookings, name)
+
+        def slow_check(*args, check=check) -> None:
+            check(*args)
+            clock.sleep(0.2)
+
+        monkeypatch.setattr(bookings, name, slow_check)
+
+    def get_own_session() -> Iterator[Session]:
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = get_own_session
+    with Session(engine) as session:
+        yield session
+        session.rollback()
+        for model in (Booking, GroupClass, Service, OpeningHours):
+            session.execute(delete(model))
+        session.commit()
+    app.dependency_overrides.clear()
+
+
+def book_at_once(data: dict, requests: int = 5) -> list[int]:
+    """Send the same booking from several threads, return sorted status codes."""
+    client = TestClient(app)
+    with ThreadPoolExecutor(requests) as pool:
+        responses = pool.map(
+            lambda _: client.post("/bookings", json=data), range(requests)
+        )
+        return sorted(response.status_code for response in responses)
+
+
+def test_parallel_requests_book_sauna_once(real_db: Session):
+    sauna = add_service(real_db, "sauna", "60.00")
+
+    assert book_at_once(sauna_data(sauna)) == [201] + [409] * 4
+
+
+def test_parallel_requests_do_not_overfill_class(real_db: Session):
+    wrestling = add_service(real_db, "wrestling", "12.00")
+    group_class = add_group_class(real_db, wrestling)
+
+    # The class has two places.
+    data = class_data(wrestling, group_class)
+    assert book_at_once(data) == [201] * 2 + [409] * 3
