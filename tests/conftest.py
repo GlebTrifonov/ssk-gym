@@ -33,9 +33,13 @@ def engine() -> Iterator[Engine]:
 
 @pytest.fixture
 def db(engine: Engine) -> Iterator[Session]:
-    # Tests never commit, so closing the session discards everything they add.
-    with Session(engine) as session:
-        yield session
+    # commit() inside a test only closes a savepoint. The outer transaction is
+    # rolled back at the end, so nothing stays in the database.
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        with Session(connection, join_transaction_mode="create_savepoint") as session:
+            yield session
+        transaction.rollback()
 
 
 @pytest.fixture

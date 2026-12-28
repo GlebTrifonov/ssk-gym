@@ -1,16 +1,13 @@
-from typing import Annotated
-
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from sqlalchemy import select, text
-from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app import bookings
+from app.database import DbSession
 from app.models import Zone
 from app.schemas import ZoneDetail, ZoneRead
 
-DbSession = Annotated[Session, Depends(get_db)]
-
 app = FastAPI(title="SSK Gym")
+app.include_router(bookings.router)
 
 
 @app.get("/health")

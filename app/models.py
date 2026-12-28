@@ -1,13 +1,17 @@
-from datetime import time
+import secrets
+from datetime import datetime, time
 from decimal import Decimal
+from enum import StrEnum
 
 from sqlalchemy import (
     CheckConstraint,
+    DateTime,
     ForeignKey,
     Numeric,
     SmallInteger,
     String,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -16,19 +20,38 @@ class Base(DeclarativeBase):
     pass
 
 
+class BookingType(StrEnum):
+    GROUP = "group"  # a place in a group class
+    WHOLE = "whole"  # the whole zone for some time
+
+
+class BookingStatus(StrEnum):
+    NEW = "new"
+    CONFIRMED = "confirmed"
+    CANCELLED = "cancelled"
+
+
 class Zone(Base):
     __tablename__ = "zones"
+    __table_args__ = (
+        CheckConstraint(
+            "booking_type IN ('group', 'whole')", name="zones_booking_type"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(50), unique=True)
     name_ru: Mapped[str] = mapped_column(String(100))
     name_en: Mapped[str] = mapped_column(String(100))
     is_active: Mapped[bool]
+    booking_type: Mapped[str | None] = mapped_column(String(20))  # None = no booking
 
     opening_hours: Mapped[list["OpeningHours"]] = relationship(
         order_by="(OpeningHours.weekday, OpeningHours.opens_at)"
     )
-    services: Mapped[list["Service"]] = relationship(order_by="Service.id")
+    services: Mapped[list["Service"]] = relationship(
+        order_by="Service.id", back_populates="zone"
+    )
     group_classes: Mapped[list["GroupClass"]] = relationship(
         order_by="(GroupClass.weekday, GroupClass.starts_at)"
     )
@@ -63,6 +86,8 @@ class Service(Base):
     duration_minutes: Mapped[int]
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # BYN
 
+    zone: Mapped["Zone"] = relationship(back_populates="services")
+
 
 class GroupClass(Base):
     __tablename__ = "group_classes"
@@ -79,3 +104,37 @@ class GroupClass(Base):
     starts_at: Mapped[time]
     ends_at: Mapped[time]
     capacity: Mapped[int]
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+    __table_args__ = (
+        CheckConstraint("ends_at > starts_at", name="bookings_time_order"),
+        CheckConstraint("price >= 0", name="bookings_price_not_negative"),
+        CheckConstraint(
+            "status IN ('new', 'confirmed', 'cancelled')", name="bookings_status"
+        ),
+        CheckConstraint(
+            "phone IS NOT NULL OR email IS NOT NULL", name="bookings_has_contact"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(
+        String(64), unique=True, default=lambda: secrets.token_urlsafe(32)
+    )
+    service_id: Mapped[int] = mapped_column(ForeignKey("services.id"))
+    group_class_id: Mapped[int | None] = mapped_column(ForeignKey("group_classes.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str | None] = mapped_column(String(20))
+    email: Mapped[str | None] = mapped_column(String(254))
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # BYN, at booking time
+    status: Mapped[str] = mapped_column(String(20), default=BookingStatus.NEW)
+    is_paid: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    service: Mapped["Service"] = relationship()
