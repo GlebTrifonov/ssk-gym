@@ -1,0 +1,61 @@
+{% extends "admin/base.html" %}
+{% block title %}Брони{% endblock %}
+{% block main_class %}content wide{% endblock %}
+
+{% macro action(booking, name, label, confirm="") %}
+<form method="post" action="/admin/bookings/{{ booking.id }}/{{ name }}{% if request.url.query %}?{{ request.url.query }}{% endif %}"
+      {% if confirm %}onsubmit="return confirm('{{ confirm }}')"{% endif %}>
+  {% if name == "payment" %}<input type="hidden" name="is_paid" value="{{ "false" if booking.is_paid else "true" }}">{% endif %}
+  <button class="small">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% block content %}
+<h1>Брони</h1>
+
+<form class="filters">
+  <label>Имя, телефон или почта
+    <input type="search" name="q" value="{{ q }}" maxlength="100">
+  </label>
+  <label>День
+    <input type="date" name="day" value="{{ day or "" }}">
+  </label>
+  <button>Найти</button>
+  {% if q or day %}<a href="{{ url_for('admin_home') }}">Сбросить</a>{% endif %}
+</form>
+
+{% if bookings %}
+<div class="table-scroll">
+<table>
+  <thead>
+    <tr><th>Время</th><th>Услуга</th><th>Посетитель</th><th>Цена</th><th>Статус</th><th>Действия</th></tr>
+  </thead>
+  <tbody>
+    {% for booking in bookings %}
+    {% set start = booking.starts_at.astimezone(local_tz) %}
+    {% set end = booking.ends_at.astimezone(local_tz) %}
+    <tr {% if booking.status == "cancelled" %}class="cancelled"{% endif %}>
+      <td>{{ start.strftime("%d.%m.%Y") }}<br>{{ start.strftime("%H:%M") }}–{{ end.strftime("%H:%M") }}</td>
+      <td>{{ booking.service.zone.name_ru }}<br>{{ booking.service.name_ru }}</td>
+      <td>{{ booking.name }}<br>{{ booking.phone or "" }} {{ booking.email or "" }}</td>
+      <td>{{ booking.price }} BYN<br>{{ "Оплачено" if booking.is_paid else "Не оплачено" }}</td>
+      <td>{{ status_names[booking.status] }}</td>
+      <td>
+        {% if booking.status != "cancelled" %}
+        <div class="actions">
+          {% if booking.status == "new" %}{{ action(booking, "confirm", "Подтвердить") }}{% endif %}
+          {{ action(booking, "payment", "Снять оплату" if booking.is_paid else "Отметить оплату") }}
+          {{ action(booking, "cancel", "Отменить", "Отменить бронь? Вернуть её будет нельзя.") }}
+        </div>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if bookings | length == page_size %}<p class="lead">Показаны первые {{ page_size }}. Уточните поиск.</p>{% endif %}
+{% else %}
+<p class="lead">{{ "Ничего не найдено." if q or day else "Предстоящих броней нет." }}</p>
+{% endif %}
+{% endblock %}
