@@ -12,6 +12,7 @@ from app.models import (
     GroupClass,
     OpeningHours,
     Service,
+    Zone,
 )
 from app.schemas import LOCAL_TZ, BookingCreate, BookingRead
 
@@ -27,7 +28,9 @@ def create_booking(data: BookingCreate, db: DbSession):
     if service is None:
         raise HTTPException(404, "Услуга не найдена")
 
-    zone = service.zone
+    # SELECT ... FOR UPDATE: a parallel request for the same zone waits here until
+    # this one commits, and then its checks already see the new booking.
+    zone = db.get_one(Zone, service.zone_id, with_for_update=True)
     if not zone.is_active or zone.booking_type is None:
         raise HTTPException(422, "Эта услуга не бронируется")
 
@@ -42,12 +45,12 @@ def create_booking(data: BookingCreate, db: DbSession):
 
     if booking.starts_at <= now:
         raise HTTPException(422, "Это время уже прошло")
-    check_opening_hours(db, booking, zone.id)
+    check_opening_hours(db, booking)
 
     if zone.booking_type == BookingType.GROUP:
         check_free_places(db, booking)
     else:
-        check_zone_is_free(db, booking, zone.id)
+        check_zone_is_free(db, booking)
 
     db.add(booking)
     db.commit()
@@ -92,6 +95,7 @@ def build_group_booking(db: Session, data: BookingCreate, service: Service) -> B
 
     return Booking(
         service=service,
+        zone_id=service.zone_id,
         group_class_id=group_class.id,
         starts_at=datetime.combine(data.day, group_class.starts_at, LOCAL_TZ),
         ends_at=datetime.combine(data.day, group_class.ends_at, LOCAL_TZ),
@@ -112,6 +116,7 @@ def build_whole_booking(data: BookingCreate, service: Service) -> Booking:
     starts_at = datetime.combine(data.day, time(data.start_hour), LOCAL_TZ)
     return Booking(
         service=service,
+        zone_id=service.zone_id,
         starts_at=starts_at,
         ends_at=starts_at + timedelta(hours=data.hours),
         price=service.price * units,
@@ -121,12 +126,12 @@ def build_whole_booking(data: BookingCreate, service: Service) -> Booking:
     )
 
 
-def check_opening_hours(db: Session, booking: Booking, zone_id: int) -> None:
+def check_opening_hours(db: Session, booking: Booking) -> None:
     same_day = booking.starts_at.date() == booking.ends_at.date()
     hours = db.scalar(
         select(OpeningHours)
         .where(
-            OpeningHours.zone_id == zone_id,
+            OpeningHours.zone_id == booking.zone_id,
             OpeningHours.weekday == booking.starts_at.weekday(),
             OpeningHours.opens_at <= booking.starts_at.time(),
             OpeningHours.closes_at >= booking.ends_at.time(),
@@ -152,13 +157,12 @@ def check_free_places(db: Session, booking: Booking) -> None:
         raise HTTPException(409, "Свободных мест нет")
 
 
-def check_zone_is_free(db: Session, booking: Booking, zone_id: int) -> None:
+def check_zone_is_free(db: Session, booking: Booking) -> None:
     # Two periods overlap when each one starts before the other ends.
     overlapping = db.scalar(
         select(Booking.id)
-        .join(Service)
         .where(
-            Service.zone_id == zone_id,
+            Booking.zone_id == booking.zone_id,
             Booking.starts_at < booking.ends_at,
             Booking.ends_at > booking.starts_at,
             Booking.status != BookingStatus.CANCELLED,

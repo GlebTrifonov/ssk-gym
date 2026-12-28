@@ -12,7 +12,9 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -117,6 +119,14 @@ class Booking(Base):
         CheckConstraint(
             "phone IS NOT NULL OR email IS NOT NULL", name="bookings_has_contact"
         ),
+        # The last line of defence for whole-zone bookings, whatever code writes them.
+        # A range includes its start but not its end: 18-20 and 20-21 do not overlap.
+        ExcludeConstraint(
+            ("zone_id", "="),
+            (text("tstzrange(starts_at, ends_at)"), "&&"),
+            where=text("group_class_id IS NULL AND status <> 'cancelled'"),
+            name="bookings_no_overlap",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -124,6 +134,8 @@ class Booking(Base):
         String(64), unique=True, default=lambda: secrets.token_urlsafe(32)
     )
     service_id: Mapped[int] = mapped_column(ForeignKey("services.id"))
+    # Copied from the service: a constraint cannot look into another table.
+    zone_id: Mapped[int] = mapped_column(ForeignKey("zones.id"))
     group_class_id: Mapped[int | None] = mapped_column(ForeignKey("group_classes.id"))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
