@@ -33,6 +33,11 @@ class BookingStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class UserRole(StrEnum):
+    ADMIN = "admin"
+    EDITOR = "editor"  # prices, schedule and news, no access to money
+
+
 class Zone(Base):
     __tablename__ = "zones"
     __table_args__ = (
@@ -150,3 +155,27 @@ class Booking(Base):
     )
 
     service: Mapped["Service"] = relationship()
+
+
+class User(Base):
+    """An employee. Visitors book without an account."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'editor')", name="users_role"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # lower case
+    password_hash: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20))
+    is_active: Mapped[bool] = mapped_column(default=True)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+
+    # Only a hash: a stolen copy of the database does not let anyone in.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -91,6 +91,29 @@ th, td { padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid var(--line);
 th { font-weight: 400; }
 td { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* Forms */
+button {
+  padding: 0.6rem 1.2rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--night);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.form { display: grid; gap: 1rem; max-width: 22rem; margin-top: 1.5rem; }
+.form input {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+.error { margin: 0; color: var(--wrestling); font-weight: 600; }
+
 @media (max-width: 700px) {
   .lanes { flex-direction: column; }
   .lanes .zone { flex: none; height: 8.5rem; }

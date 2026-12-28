@@ -4,13 +4,14 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import bookings, pages
+from app import admin, bookings, pages
 from app.database import DbSession
 from app.models import Zone
 from app.schemas import ZoneDetail, ZoneRead
 
 app = FastAPI(title="SSK Gym")
 app.include_router(bookings.router)
+app.include_router(admin.router)
 app.mount("/static", StaticFiles(directory=pages.APP_DIR / "static"), name="static")
 
 
