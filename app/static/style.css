@@ -1,0 +1,101 @@
+/* The logo and brand colours are not ready yet: change these variables then. */
+:root {
+  --night: #121b30;
+  --text: #121b30;
+  --muted: #55607a;
+  --line: #d5dae4;
+  --wrestling: #b52a26;
+  --pool: #0f6fa8;
+  --sauna: #935322;
+  --cafe: #2c6b4f;
+  --gap: clamp(1rem, 3vw, 2rem);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: #fff;
+  font: 1rem/1.5 Onest, system-ui, sans-serif;
+}
+
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--pool); outline-offset: 2px; }
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem var(--gap);
+}
+.header nav a { display: inline-block; padding: 0.5rem; }
+.header nav a[aria-current] { font-weight: 700; text-decoration: none; }
+.logo { font-size: 1.35rem; font-weight: 800; text-decoration: none; }
+
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+h2 { margin: 2rem 0 0.75rem; font-size: 1.35rem; }
+
+/* A zone has its own colour and drawing, here and on its page. */
+.zone { position: relative; color: #fff; background-color: var(--night); }
+.zone::before {
+  content: "";
+  position: absolute;
+  background: center / cover no-repeat;
+}
+.zone-wrestling { background-color: var(--wrestling); }
+.zone-pool { background-color: var(--pool); }
+.zone-sauna { background-color: var(--sauna); }
+.zone-cafe { background-color: var(--cafe); }
+.zone-wrestling::before { background-image: url("zones/wrestling.svg"); }
+.zone-pool::before { background-image: url("zones/pool.svg"); }
+.zone-sauna::before { background-image: url("zones/sauna.svg"); }
+.zone-cafe::before { background-image: url("zones/cafe.svg"); }
+
+/* Home */
+.home { background: var(--night); color: #fff; padding-bottom: var(--gap); }
+.home h1 { max-width: 18ch; padding: 2.5rem var(--gap); }
+.lanes { display: flex; }
+.lanes .zone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 27rem;
+  padding: 1.25rem var(--gap);
+  text-decoration: none;
+  transition: flex 0.35s;
+}
+.lanes .zone:hover, .lanes .zone:focus-visible { flex: 1.5; }
+.lanes .zone:focus-visible { outline-color: #fff; outline-offset: -6px; }
+.lanes .zone::before { inset: 0 0 6.5rem; }
+.lanes strong { font-size: 1.5rem; line-height: 1.2; }
+.lanes span { min-height: 1.5em; }
+
+/* Zone page */
+.zone-title { padding: 3.5rem var(--gap); overflow: hidden; }
+.zone-title::before { inset: 0 0 0 60%; }
+.zone-title h1 { max-width: 58%; }
+.content { max-width: 44rem; padding: 0 var(--gap) 3rem; }
+.content h1 { padding-top: 3rem; }
+.lead { color: var(--muted); font-size: 1.125rem; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.6rem 0.75rem 0.6rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+th { font-weight: 400; }
+td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .lanes { flex-direction: column; }
+  .lanes .zone { flex: none; height: 8.5rem; }
+  .lanes .zone::before { inset: 0 0 0 60%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lanes .zone { transition: none; }
+}

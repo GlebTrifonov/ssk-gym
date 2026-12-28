@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t.not_found }}{% endblock %}
+{% block seo_links %}{% endblock %}
+
+{% block content %}
+<div class="content">
+  <h1>{{ t.not_found }}</h1>
+  <p class="lead">{{ t.not_found_text }}</p>
+  <p><a href="{{ urls[lang] }}">{{ t.to_home }}</a></p>
+</div>
+{% endblock %}
