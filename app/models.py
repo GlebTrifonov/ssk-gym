@@ -25,9 +25,13 @@ class Zone(Base):
     name_en: Mapped[str] = mapped_column(String(100))
     is_active: Mapped[bool]
 
-    opening_hours: Mapped[list["OpeningHours"]] = relationship()
-    services: Mapped[list["Service"]] = relationship()
-    group_classes: Mapped[list["GroupClass"]] = relationship()
+    opening_hours: Mapped[list["OpeningHours"]] = relationship(
+        order_by="(OpeningHours.weekday, OpeningHours.opens_at)"
+    )
+    services: Mapped[list["Service"]] = relationship(order_by="Service.id")
+    group_classes: Mapped[list["GroupClass"]] = relationship(
+        order_by="(GroupClass.weekday, GroupClass.starts_at)"
+    )
 
 
 class OpeningHours(Base):
