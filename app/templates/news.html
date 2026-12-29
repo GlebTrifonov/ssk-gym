@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ t.news }}{% endblock %}
+{% block description %}{{ t.news_description }}{% endblock %}
+
+{% block content %}
+<div class="content">
+  <h1>{{ t.news }}</h1>
+  {% for item in news %}
+  <article>
+    <h2>{{ item["title_" ~ lang] }}</h2>
+    <time class="lead" datetime="{{ item.published_on }}">{{ item.published_on.strftime("%d.%m.%Y" if lang == "ru" else "%d %B %Y") }}</time>
+    <p class="news-text">{{ item["text_" ~ lang] }}</p>
+  </article>
+  {% else %}
+  <p class="lead">{{ t.no_news }}</p>
+  {% endfor %}
+</div>
+{% endblock %}

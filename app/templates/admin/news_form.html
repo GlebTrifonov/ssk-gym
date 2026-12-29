@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% set heading = "Новость" if item else "Новая новость" %}
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+<h1>{{ heading }}</h1>
+{# No action: the form is sent to the address of this page. #}
+<form class="form long" method="post">
+  <label>Заголовок
+    <input name="title_ru" value="{{ item.title_ru if item }}" maxlength="200" required>
+  </label>
+  <label>Текст
+    <textarea name="text_ru" rows="6" maxlength="5000" required>
+{{ item.text_ru if item }}</textarea>
+  </label>
+  <label>Заголовок на английском
+    <input name="title_en" value="{{ item.title_en if item }}" maxlength="200" required>
+  </label>
+  <label>Текст на английском
+    <textarea name="text_en" rows="6" maxlength="5000" required>
+{{ item.text_en if item }}</textarea>
+  </label>
+  <label>Дата публикации
+    <input type="date" name="published_on" value="{{ (item.published_on or "") if item else today }}">
+  </label>
+  <p>Без даты новость останется черновиком. С будущей датой появится на сайте в этот день.</p>
+  <button>Сохранить</button>
+</form>
+{% endblock %}
