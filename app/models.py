@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     SmallInteger,
     String,
@@ -56,11 +57,15 @@ class Zone(Base):
     opening_hours: Mapped[list["OpeningHours"]] = relationship(
         order_by="(OpeningHours.weekday, OpeningHours.opens_at)"
     )
+    # Only the active ones, so that no page can show a removed service by mistake.
     services: Mapped[list["Service"]] = relationship(
-        order_by="Service.id", back_populates="zone"
+        primaryjoin="and_(Zone.id == Service.zone_id, Service.is_active)",
+        order_by="Service.id",
+        back_populates="zone",
     )
     group_classes: Mapped[list["GroupClass"]] = relationship(
-        order_by="(GroupClass.weekday, GroupClass.starts_at)"
+        primaryjoin="and_(Zone.id == GroupClass.zone_id, GroupClass.is_active)",
+        order_by="(GroupClass.weekday, GroupClass.starts_at)",
     )
 
 
@@ -92,6 +97,8 @@ class Service(Base):
     name_en: Mapped[str] = mapped_column(String(100))
     duration_minutes: Mapped[int]
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # BYN
+    # Removed services stay in the table: old bookings refer to them.
+    is_active: Mapped[bool] = mapped_column(default=True)
 
     zone: Mapped["Zone"] = relationship(back_populates="services")
 
@@ -99,7 +106,15 @@ class Service(Base):
 class GroupClass(Base):
     __tablename__ = "group_classes"
     __table_args__ = (
-        UniqueConstraint("zone_id", "weekday", "starts_at"),
+        # Unique among active classes only: a removed one does not take the time.
+        Index(
+            "group_classes_active_start",
+            "zone_id",
+            "weekday",
+            "starts_at",
+            unique=True,
+            postgresql_where=text("is_active"),
+        ),
         CheckConstraint("weekday BETWEEN 0 AND 6", name="group_classes_weekday"),
         CheckConstraint("ends_at > starts_at", name="group_classes_time_order"),
         CheckConstraint("capacity > 0", name="group_classes_capacity_positive"),
@@ -111,6 +126,7 @@ class GroupClass(Base):
     starts_at: Mapped[time]
     ends_at: Mapped[time]
     capacity: Mapped[int]
+    is_active: Mapped[bool] = mapped_column(default=True)  # False = removed
 
 
 class Booking(Base):

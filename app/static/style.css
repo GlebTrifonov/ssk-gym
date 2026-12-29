@@ -114,7 +114,7 @@ button {
 }
 button.small { padding: 0.3rem 0.7rem; font-size: 0.875rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1.5rem 0; }
-.filters input {
+.filters input:not([type="checkbox"]), .filters select {
   display: block;
   padding: 0.5rem;
   border: 1px solid var(--muted);
@@ -129,6 +129,10 @@ thead th { font-weight: 600; }
 .wide td { vertical-align: top; padding-right: 1.5rem; }
 .cancelled { color: var(--muted); text-decoration: line-through; }
 .actions { display: flex; gap: 0.4rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 1rem; }
+.tabs a[aria-current] { font-weight: 700; text-decoration: none; }
+.wide td input { width: 100%; min-width: 6rem; padding: 0.3rem 0.5rem; font: inherit; }
+.days { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0; padding: 0; border: 0; }
 .error { margin: 0; color: var(--wrestling); font-weight: 600; }
 
 @media (max-width: 700px) {

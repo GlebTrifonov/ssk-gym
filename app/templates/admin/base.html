@@ -11,6 +11,10 @@
   <header class="header">
     <a class="logo" href="{{ url_for('admin_home') }}">SSK Gym: админка</a>
     {% if user %}
+    <nav>
+      <a href="{{ url_for('admin_home') }}">Брони</a>
+      <a href="{{ url_for('admin_zones') }}">Цены и расписание</a>
+    </nav>
     <form method="post" action="{{ url_for('logout') }}">
       {{ user.email }} <button>Выйти</button>
     </form>
