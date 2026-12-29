@@ -6,13 +6,13 @@ Work in progress. The roadmap and design decisions are in [docs/plan.md](docs/pl
 
 ## What works
 
-- Public pages in Russian and English, with a sitemap
+- Public pages in Russian and English, with news and a sitemap
 - JSON API for zones, opening hours, prices and bookings
 - Two kinds of booking: a place in a group class, or a whole zone for some hours
 - Protection from double booking: a row lock plus a PostgreSQL exclusion constraint, tested with parallel requests
-- Admin area: login with server-side sessions, booking search, confirmation, cancellation and payment marks, editing of prices, opening hours and group classes
+- Admin area: login with server-side sessions, booking search, confirmation, cancellation and payment marks, editing of prices, opening hours, group classes and news
 
-Next: a booking form with a calendar, news, Telegram notifications.
+Next: a booking form with a calendar, Telegram notifications.
 
 ## Stack
 
