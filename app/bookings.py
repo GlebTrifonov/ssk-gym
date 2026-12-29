@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime, time, timedelta
 
 from fastapi import APIRouter, HTTPException
@@ -31,7 +32,9 @@ def create_booking(data: BookingCreate, db: DbSession):
     # SELECT ... FOR UPDATE: a parallel request for the same zone waits here until
     # this one commits, and then its checks already see the new booking.
     zone = db.get_one(Zone, service.zone_id, with_for_update=True)
-    if not zone.is_active or zone.booking_type is None:
+    # Read again: the price may have changed while we waited for the lock.
+    db.refresh(service)
+    if not (zone.is_active and service.is_active and zone.booking_type):
         raise HTTPException(422, "Эта услуга не бронируется")
 
     now = datetime.now(LOCAL_TZ)
@@ -88,7 +91,11 @@ def build_group_booking(db: Session, data: BookingCreate, service: Service) -> B
     if data.group_class_id is None:
         raise HTTPException(422, "Выберите занятие")
     group_class = db.get(GroupClass, data.group_class_id)
-    if group_class is None or group_class.zone_id != service.zone_id:
+    if (
+        group_class is None
+        or not group_class.is_active
+        or group_class.zone_id != service.zone_id
+    ):
         raise HTTPException(404, "Занятие не найдено")
     if group_class.weekday != data.day.weekday():
         raise HTTPException(422, "В этот день занятия нет")
@@ -127,19 +134,30 @@ def build_whole_booking(data: BookingCreate, service: Service) -> Booking:
 
 
 def check_opening_hours(db: Session, booking: Booking) -> None:
-    same_day = booking.starts_at.date() == booking.ends_at.date()
-    hours = db.scalar(
-        select(OpeningHours)
-        .where(
-            OpeningHours.zone_id == booking.zone_id,
-            OpeningHours.weekday == booking.starts_at.weekday(),
-            OpeningHours.opens_at <= booking.starts_at.time(),
-            OpeningHours.closes_at >= booking.ends_at.time(),
-        )
-        .limit(1)
-    )
-    if not same_day or hours is None:
+    hours = db.scalars(
+        select(OpeningHours).where(OpeningHours.zone_id == booking.zone_id)
+    ).all()
+    if not fits_hours(booking, hours):
         raise HTTPException(422, "В это время закрыто")
+
+
+def fits_hours(booking: Booking, hours: Sequence[OpeningHours]) -> bool:
+    starts_at = booking.starts_at.astimezone(LOCAL_TZ)
+    ends_at = booking.ends_at.astimezone(LOCAL_TZ)
+    return starts_at.date() == ends_at.date() and is_open(
+        hours, starts_at.weekday(), starts_at.time(), ends_at.time()
+    )
+
+
+def is_open(
+    hours: Sequence[OpeningHours], weekday: int, starts_at: time, ends_at: time
+) -> bool:
+    return any(
+        item.weekday == weekday
+        and item.opens_at <= starts_at
+        and item.closes_at >= ends_at
+        for item in hours
+    )
 
 
 def check_free_places(db: Session, booking: Booking) -> None:

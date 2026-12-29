@@ -1,0 +1,133 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ zone.name_ru }}: цены и расписание{% endblock %}
+{% block main_class %}content wide{% endblock %}
+
+{% macro period(start, end) %}{{ start.strftime("%H:%M") }}–{{ end.strftime("%H:%M") }}{% endmacro %}
+
+{# The fields stand in other cells and refer to the form by its id. #}
+{% macro row_buttons(url, form_id, question) %}
+<div class="actions">
+  <form method="post" action="{{ url }}" id="{{ form_id }}"><button class="small">Сохранить</button></form>
+  <form method="post" action="{{ url }}/remove" onsubmit="return confirm('{{ question }}')"><button class="small">Убрать</button></form>
+</div>
+{% endmacro %}
+
+{% block content %}
+<h1>Цены и расписание</h1>
+<nav class="tabs" aria-label="Зоны">
+  {% for item in zones %}
+  <a href="/admin/zones/{{ item.slug }}" {% if item.id == zone.id %}aria-current="page"{% endif %}>{{ item.name_ru }}</a>
+  {% endfor %}
+</nav>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if conflicts %}
+<section>
+  <h2>Брони не по расписанию: {{ conflicts | length }}</h2>
+  <p>Они действуют. Примите посетителя или позвоните ему и отмените бронь.</p>
+  <div class="table-scroll">
+  <table>
+    {% for booking, reason in conflicts %}
+    {% set start = booking.starts_at.astimezone(local_tz) %}
+    <tr>
+      <td><a href="/admin?day={{ start.date() }}">{{ start.strftime("%d.%m.%Y") }}</a> {{ period(start, booking.ends_at.astimezone(local_tz)) }}</td>
+      <td>{{ booking.name }}<br>{{ booking.phone or "" }} {{ booking.email or "" }}</td>
+      <td>{{ booking.service.name_ru }}</td>
+      <td>{{ reason }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<section>
+  <h2>Услуги и цены</h2>
+  <p class="lead">Новая цена действует только на новые брони.</p>
+  {% if zone.services %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Название</th><th>На английском</th><th>Минут</th><th>Цена, BYN</th><th></th></tr></thead>
+    <tbody>
+    {% for service in zone.services %}
+    {% set form_id = "service-" ~ service.id %}
+    <tr>
+      <td><input form="{{ form_id }}" name="name_ru" value="{{ service.name_ru }}" maxlength="100" aria-label="Название" required></td>
+      <td><input form="{{ form_id }}" name="name_en" value="{{ service.name_en }}" maxlength="100" aria-label="На английском" required></td>
+      <td><input form="{{ form_id }}" type="number" name="duration_minutes" value="{{ service.duration_minutes }}" min="1" max="1440" aria-label="Минут" required></td>
+      <td><input form="{{ form_id }}" type="number" name="price" value="{{ service.price }}" min="0" max="99999999" step="0.01" aria-label="Цена" required></td>
+      <td>{{ row_buttons("/admin/services/" ~ service.id, form_id, "Убрать услугу с сайта?") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form class="filters" method="post" action="/admin/zones/{{ zone.slug }}/services">
+    <label>Название <input name="name_ru" maxlength="100" required></label>
+    <label>На английском <input name="name_en" maxlength="100" required></label>
+    <label>Минут <input type="number" name="duration_minutes" value="60" min="1" max="1440" required></label>
+    <label>Цена, BYN <input type="number" name="price" min="0" max="99999999" step="0.01" required></label>
+    <button>Добавить услугу</button>
+  </form>
+</section>
+
+<section>
+  <h2>Часы работы</h2>
+  <table>
+    {% for weekday in weekdays %}
+    {% set periods = zone.opening_hours | selectattr("weekday", "equalto", loop.index0) | list %}
+    <tr>
+      <th scope="row">{{ weekday }}</th>
+      <td>{% for item in periods %}{{ period(item.opens_at, item.closes_at) }}{% if not loop.last %}, {% endif %}{% else %}Закрыто{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <form class="filters" method="post" action="/admin/zones/{{ zone.slug }}/hours">
+    <fieldset class="days">
+      <legend>Дни, которые меняем</legend>
+      {% for weekday in weekdays %}
+      <label><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"> {{ weekday }}</label>
+      {% endfor %}
+    </fieldset>
+    <label>Открытие <input type="time" name="opens_at"></label>
+    <label>Закрытие <input type="time" name="closes_at"></label>
+    <button>Задать часы</button>
+  </form>
+  <p>Чтобы сделать день выходным, оставьте время пустым.</p>
+</section>
+
+{% if zone.booking_type == "group" %}
+<section>
+  <h2>Групповые занятия</h2>
+  <p class="lead">Чтобы перенести занятие, уберите его и добавьте новое.</p>
+  {% if zone.group_classes %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>День</th><th>Время</th><th>Мест</th><th></th></tr></thead>
+    <tbody>
+    {% for item in zone.group_classes %}
+    {% set form_id = "class-" ~ item.id %}
+    <tr>
+      <td>{{ weekdays[item.weekday] }}</td>
+      <td>{{ period(item.starts_at, item.ends_at) }}{% if item.id in closed_classes %}<br><span class="error">Зона закрыта, бронь невозможна</span>{% endif %}</td>
+      <td><input form="{{ form_id }}" type="number" name="capacity" value="{{ item.capacity }}" min="1" max="1000" aria-label="Мест" required></td>
+      <td>{{ row_buttons("/admin/classes/" ~ item.id, form_id, "Убрать занятие с сайта?") }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form class="filters" method="post" action="/admin/zones/{{ zone.slug }}/classes">
+    <label>День
+      <select name="weekday">{% for weekday in weekdays %}<option value="{{ loop.index0 }}">{{ weekday }}</option>{% endfor %}</select>
+    </label>
+    <label>Начало <input type="time" name="starts_at" required></label>
+    <label>Конец <input type="time" name="ends_at" required></label>
+    <label>Мест <input type="number" name="capacity" value="20" min="1" max="1000" required></label>
+    <button>Добавить занятие</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
