@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database import DbSession
-from app.models import Zone
+from app.models import News, Zone
 from app.schemas import LOCAL_TZ
 
 APP_DIR = Path(__file__).parent
@@ -26,6 +26,8 @@ TEXTS = {
     lang: json.loads((APP_DIR / "locales" / f"{lang}.json").read_text("utf-8"))
     for lang in Lang
 }
+
+NEWS_LIMIT = 50
 
 templates = Jinja2Templates(APP_DIR / "templates")
 router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
@@ -57,6 +59,7 @@ def robots(request: Request):
 def sitemap(request: Request, db: DbSession):
     slugs = db.scalars(select(Zone.slug).order_by(Zone.id)).all()
     urls = [request.url_for("home", lang=lang) for lang in Lang]
+    urls += [request.url_for("news_page", lang=lang) for lang in Lang]
     urls += [
         request.url_for("zone_page", lang=lang, slug=slug)
         for slug in slugs
@@ -84,6 +87,18 @@ def zone_page(request: Request, lang: PageLang, slug: str, db: DbSession):
     if zone is None:
         raise HTTPException(404, "Зона не найдена")
     return render(request, "zone.html", lang, zone=zone)
+
+
+@router.get("/{lang}/news")
+def news_page(request: Request, lang: PageLang, db: DbSession):
+    # A draft has no date: NULL <= today is not true, so it is left out as well.
+    news = db.scalars(
+        select(News)
+        .where(News.published_on <= datetime.now(LOCAL_TZ).date())
+        .order_by(News.published_on.desc(), News.id.desc())
+        .limit(NEWS_LIMIT)
+    ).all()
+    return render(request, "news.html", lang, news=news)
 
 
 def today_text(zone: Zone, now: datetime, texts: dict) -> str:

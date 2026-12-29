@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% block title %}Новости{% endblock %}
+{% block main_class %}content wide{% endblock %}
+
+{% block content %}
+<h1>Новости</h1>
+<p><a href="{{ url_for('new_news') }}">Добавить новость</a></p>
+
+{% if news %}
+<div class="table-scroll">
+<table>
+  <thead><tr><th>Дата</th><th>Заголовок</th><th>Статус</th><th></th></tr></thead>
+  <tbody>
+    {% for item in news %}
+    <tr>
+      <td>{{ item.published_on.strftime("%d.%m.%Y") if item.published_on else "—" }}</td>
+      <td class="wrap"><a href="/admin/news/{{ item.id }}">{{ item.title_ru }}</a></td>
+      <td>{% if not item.published_on %}Черновик{% elif item.published_on > today %}Запланирована{% else %}На сайте{% endif %}</td>
+      <td>
+        <form method="post" action="/admin/news/{{ item.id }}/delete" onsubmit="return confirm('Удалить новость? Вернуть её будет нельзя.')">
+          <button class="small">Удалить</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="lead">Новостей пока нет.</p>
+{% endif %}
+{% endblock %}
