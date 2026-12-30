@@ -11,8 +11,9 @@ Work in progress. The roadmap and design decisions are in [docs/plan.md](docs/pl
 - Two kinds of booking: a place in a group class, or a whole zone for some hours
 - Protection from double booking: a row lock plus a PostgreSQL exclusion constraint, tested with parallel requests
 - Admin area: login with server-side sessions, booking search, confirmation, cancellation and payment marks, editing of prices, opening hours, group classes and news
+- Telegram notifications about new bookings, without personal data
 
-Next: a booking form with a calendar, Telegram notifications.
+Next: a booking form with a calendar.
 
 ## Stack
 
@@ -32,6 +33,8 @@ uv run python -m app.create_admin       # your admin account
 - Site: http://localhost:8000
 - Admin area: http://localhost:8000/admin
 - API docs: http://localhost:8000/docs
+
+For Telegram notifications set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` and check them with `uv run python -m app.telegram`.
 
 ## Test
 
