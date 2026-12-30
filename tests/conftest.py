@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import engine as app_engine
 from app.database import get_db
 from app.main import app
@@ -29,6 +30,12 @@ def engine() -> Iterator[Engine]:
 
     yield engine
     engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def no_telegram(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tests must not write to the real chat from .env."""
+    monkeypatch.setattr(settings, "telegram_bot_token", None)
 
 
 @pytest.fixture

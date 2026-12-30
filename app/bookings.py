@@ -1,10 +1,11 @@
 from collections.abc import Sequence
 from datetime import datetime, time, timedelta
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import telegram
 from app.database import DbSession
 from app.models import (
     Booking,
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/bookings")
 
 
 @router.post("", response_model=BookingRead, status_code=201)
-def create_booking(data: BookingCreate, db: DbSession):
+def create_booking(data: BookingCreate, db: DbSession, tasks: BackgroundTasks):
     service = db.get(Service, data.service_id)
     if service is None:
         raise HTTPException(404, "Услуга не найдена")
@@ -57,6 +58,8 @@ def create_booking(data: BookingCreate, db: DbSession):
 
     db.add(booking)
     db.commit()
+    # Runs after the response, so the visitor does not wait for Telegram.
+    tasks.add_task(telegram.send_message, telegram.new_booking_text(booking))
     return booking
 
 
