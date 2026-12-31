@@ -45,8 +45,8 @@ def test_zone_returns_hours_services_and_classes(client: TestClient, db: Session
     assert response.status_code == 200
     assert response.json() == {
         "slug": "wrestling",
-        "name_ru": "Зал борьбы",
-        "name_en": "Wrestling gym",
+        "name_ru": "Зал борьбы «Исток»",
+        "name_en": "Istok Wrestling Gym",
         "is_active": True,
         "opening_hours": [
             {"weekday": 0, "opens_at": "10:00:00", "closes_at": "20:00:00"},
